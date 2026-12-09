@@ -1,23 +1,294 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Download, Terminal, Search, Send, Menu, X, Boxes, Sparkles, Check } from "lucide-react";
+import { schematics, CATEGORIES } from "@/data/schematics";
+import { Markdown } from "@/components/Markdown";
 
-// The home route ships no og:image, so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
 export const Route = createFileRoute("/")({
+  head: () => ({
+    meta: [
+      { title: "Bloxd GPT — AI assistant for Bloxd.io creators" },
+      { name: "description", content: "Write Bloxd.io World Code, Code Blocks and find schematics with an AI assistant." },
+      { property: "og:title", content: "Bloxd GPT" },
+      { property: "og:description", content: "AI assistant for Bloxd.io players and server creators." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
   component: Index,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
-function Index() {
+type Msg = { role: "user" | "assistant"; content: string };
+
+const STARTERS = [
+  "Write a kit selector script",
+  "Create a kill streak leaderboard",
+  "Give me a Bedwars map schematic",
+  "How do I load a schematic?",
+];
+
+function Sidebar({ onClose }: { onClose?: () => void }) {
+  const [q, setQ] = useState("");
+  const [cat, setCat] = useState<string>("All");
+  const [copied, setCopied] = useState<string | null>(null);
+  const list = useMemo(
+    () =>
+      schematics.filter(
+        (s) =>
+          (cat === "All" || s.category === cat) &&
+          (s.name + s.description).toLowerCase().includes(q.toLowerCase()),
+      ),
+    [q, cat],
+  );
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
+    <aside className="flex h-full flex-col border-r border-border bg-sidebar">
+      <div className="flex items-center justify-between border-b border-border p-4">
+        <div className="flex items-center gap-2">
+          <Boxes className="h-5 w-5 text-primary" />
+          <h2 className="font-display text-sm tracking-wide">Schematics Library</h2>
+        </div>
+        {onClose && (
+          <button onClick={onClose} aria-label="Close library" className="text-muted-foreground lg:hidden">
+            <X className="h-5 w-5" />
+          </button>
+        )}
+      </div>
+      <div className="space-y-3 p-4">
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Search schematics..."
+            className="w-full rounded-md border border-input bg-background py-2 pl-9 pr-3 text-sm outline-hidden focus:border-primary"
+          />
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {CATEGORIES.map((c) => (
+            <button
+              key={c}
+              onClick={() => setCat(c)}
+              className={`rounded-sm border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                cat === c
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-border text-muted-foreground hover:border-primary/60 hover:text-foreground"
+              }`}
+            >
+              {c}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="flex-1 space-y-3 overflow-y-auto px-4 pb-4">
+        {list.length === 0 && <p className="text-center text-sm text-muted-foreground">No schematics found.</p>}
+        {list.map((s) => (
+          <div key={s.id} className="voxel-card rounded-md border border-border bg-card p-3">
+            <div className="flex items-start justify-between gap-2">
+              <h3 className="min-w-0 text-sm font-bold">{s.name}</h3>
+              <span className="shrink-0 rounded-sm bg-accent/15 px-1.5 py-0.5 text-[10px] font-bold uppercase text-accent">
+                {s.category}
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">{s.description}</p>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <a
+                href={s.fileUrl}
+                download={`${s.id}.bloxdschem`}
+                className="inline-flex items-center justify-center gap-1 rounded-sm bg-primary px-2 py-1.5 text-[11px] font-bold text-primary-foreground hover:bg-primary/85"
+              >
+                <Download className="h-3.5 w-3.5" /> .bloxdschem
+              </a>
+              <button
+                onClick={() => {
+                  void navigator.clipboard.writeText(s.loadCommand);
+                  setCopied(s.id);
+                  setTimeout(() => setCopied(null), 1500);
+                }}
+                className="inline-flex items-center justify-center gap-1 rounded-sm border border-accent/50 px-2 py-1.5 text-[11px] font-bold text-accent hover:bg-accent/10"
+              >
+                {copied === s.id ? <Check className="h-3.5 w-3.5" /> : <Terminal className="h-3.5 w-3.5" />}
+                {copied === s.id ? "Copied!" : "Load Command"}
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </aside>
+  );
+}
+
+function Index() {
+  const [messages, setMessages] = useState<Msg[]>([]);
+  const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [sideOpen, setSideOpen] = useState(false);
+  const endRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
+
+  async function send(text: string) {
+    const t = text.trim();
+    if (!t || loading) return;
+    const next: Msg[] = [...messages, { role: "user", content: t }];
+    setMessages([...next, { role: "assistant", content: "" }]);
+    setInput("");
+    setLoading(true);
+    const setLast = (content: string) =>
+      setMessages((m) => [...m.slice(0, -1), { role: "assistant", content }]);
+    try {
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: next.slice(-20) }),
+      });
+      if (!res.ok || !res.body) {
+        setLast(`⚠️ ${(await res.text()) || "Something went wrong."}`);
+        return;
+      }
+      const reader = res.body.getReader();
+      const dec = new TextDecoder();
+      let buf = "";
+      let acc = "";
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        const lines = buf.split("\n");
+        buf = lines.pop() ?? "";
+        for (const line of lines) {
+          const l = line.trim();
+          if (!l.startsWith("data:")) continue;
+          const data = l.slice(5).trim();
+          if (data === "[DONE]") continue;
+          try {
+            const j = JSON.parse(data) as { choices?: { delta?: { content?: string } }[] };
+            const d = j.choices?.[0]?.delta?.content;
+            if (d) {
+              acc += d;
+              setLast(acc);
+            }
+          } catch {
+            /* partial line */
+          }
+        }
+      }
+      if (!acc) setLast("⚠️ No response received.");
+    } catch {
+      setLast("⚠️ Couldn't reach Bloxd GPT. Check your connection.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="flex h-screen overflow-hidden bg-background text-foreground">
+      <div className="hidden w-80 shrink-0 lg:block">
+        <Sidebar />
+      </div>
+      {sideOpen && (
+        <div className="fixed inset-0 z-40 flex lg:hidden">
+          <div className="w-80 max-w-[85vw]">
+            <Sidebar onClose={() => setSideOpen(false)} />
+          </div>
+          <button aria-label="Close" className="flex-1 bg-background/70" onClick={() => setSideOpen(false)} />
+        </div>
+      )}
+
+      <main className="flex min-w-0 flex-1 flex-col">
+        <header className="flex items-center gap-3 border-b border-border px-4 py-3">
+          <button onClick={() => setSideOpen(true)} aria-label="Open schematics" className="text-muted-foreground lg:hidden">
+            <Menu className="h-5 w-5" />
+          </button>
+          <div className="voxel-logo h-7 w-7" />
+          <h1 className="font-display text-lg tracking-wide">
+            Bloxd <span className="text-primary">GPT</span>
+          </h1>
+        </header>
+
+        <div className="flex-1 overflow-y-auto">
+          {messages.length === 0 ? (
+            <div className="mx-auto flex h-full max-w-2xl flex-col items-center justify-center px-4 text-center">
+              <div className="voxel-logo mb-6 h-16 w-16" />
+              <h2 className="font-display text-3xl tracking-wide sm:text-4xl">
+                Build smarter in <span className="text-gradient">Bloxd.io</span>
+              </h2>
+              <p className="mt-3 text-muted-foreground">
+                World Code, Code Blocks and schematics — ask anything.
+              </p>
+              <div className="mt-8 grid w-full gap-3 sm:grid-cols-2">
+                {STARTERS.map((s) => (
+                  <button
+                    key={s}
+                    onClick={() => void send(s)}
+                    className="voxel-card flex items-center gap-2 rounded-md border border-border bg-card p-4 text-left text-sm font-semibold transition-colors hover:border-primary"
+                  >
+                    <Sparkles className="h-4 w-4 shrink-0 text-accent" />
+                    {s}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="mx-auto max-w-3xl space-y-5 px-4 py-6">
+              {messages.map((m, i) =>
+                m.role === "user" ? (
+                  <div key={i} className="flex justify-end">
+                    <div className="max-w-[85%] whitespace-pre-wrap rounded-lg rounded-br-sm bg-primary px-4 py-2.5 text-sm text-primary-foreground">
+                      {m.content}
+                    </div>
+                  </div>
+                ) : (
+                  <div key={i} className="flex gap-3">
+                    <div className="voxel-logo mt-1 h-7 w-7 shrink-0" />
+                    <div className="min-w-0 flex-1 text-sm leading-relaxed">
+                      {m.content ? (
+                        <Markdown text={m.content} />
+                      ) : (
+                        <span className="animate-pulse text-muted-foreground">Mining blocks…</span>
+                      )}
+                    </div>
+                  </div>
+                ),
+              )}
+              <div ref={endRef} />
+            </div>
+          )}
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void send(input);
+          }}
+          className="border-t border-border p-4"
+        >
+          <div className="mx-auto flex max-w-3xl items-end gap-2 rounded-lg border border-input bg-card p-2 focus-within:border-primary">
+            <textarea
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  void send(input);
+                }
+              }}
+              rows={1}
+              placeholder="Ask Bloxd GPT for a script or schematic..."
+              className="max-h-40 flex-1 resize-none bg-transparent px-2 py-2 text-sm outline-hidden placeholder:text-muted-foreground"
+            />
+            <button
+              type="submit"
+              disabled={loading || !input.trim()}
+              aria-label="Send"
+              className="rounded-md bg-primary p-2.5 text-primary-foreground hover:bg-primary/85 disabled:opacity-40"
+            >
+              <Send className="h-4 w-4" />
+            </button>
+          </div>
+        </form>
+      </main>
     </div>
   );
 }

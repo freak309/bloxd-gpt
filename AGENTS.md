@@ -28,3 +28,7 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+- AI chat calls Groq directly (openai/gpt-oss-120b; llama-3.3 not available on the key, GROQ_API_KEY) from the server route src/routes/api/chat.ts, not Lovable AI — user requirement.
+- Schematics list lives in src/data/schematics.ts; files in public/schematics/ — easy for the owner to edit.
