@@ -3,29 +3,30 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Download, Terminal, Search, Send, Menu, X, Boxes, Sparkles, Check } from "lucide-react";
 import { schematics, CATEGORIES } from "@/data/schematics";
 import { Markdown } from "@/components/Markdown";
+import { CHAT_TOPICS, validateChatSearch } from "@/lib/chat-topics";
 
 export const Route = createFileRoute("/")({
+  validateSearch: validateChatSearch,
   head: () => ({
     meta: [
-      { title: "Bloxd GPT — AI assistant for Bloxd.io creators" },
-      { name: "description", content: "Write Bloxd.io World Code, Code Blocks and find schematics with an AI assistant." },
-      { property: "og:title", content: "Bloxd GPT" },
-      { property: "og:description", content: "AI assistant for Bloxd.io players and server creators." },
+      { title: "Bloxd GPT — Bloxd.io World Code & Scripting Assistant" },
+      { name: "description", content: "Ask Bloxd GPT for help writing and debugging Bloxd.io World Code and Code Blocks, from kit selectors to leaderboards." },
+      { property: "og:title", content: "Bloxd GPT — Bloxd.io Scripting Assistant" },
+      { property: "og:description", content: "Building a Bloxd.io world? Get AI help with World Code, Code Blocks, kit selectors and leaderboards." },
       { property: "og:type", content: "website" },
+      { property: "og:url", content: "https://bloxd-gpt.lovable.app/" },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: "Bloxd GPT — Bloxd.io Scripting Assistant" },
+      { name: "twitter:description", content: "Get AI help with Bloxd.io World Code, Code Blocks, kit selectors and leaderboards." },
     ],
+    links: [{ rel: "canonical", href: "https://bloxd-gpt.lovable.app/" }],
   }),
   component: Index,
 });
 
 type Msg = { role: "user" | "assistant"; content: string };
 
-const STARTERS = [
-  "Write a kit selector script",
-  "Create a kill streak leaderboard",
-  "Give me a Bedwars map schematic",
-  "How do I load a schematic?",
-];
+const STARTERS = Object.values(CHAT_TOPICS);
 
 function Sidebar({ onClose }: { onClose?: () => void }) {
   const [q, setQ] = useState("");
@@ -118,11 +119,16 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
 }
 
 function Index() {
+  const { topic } = Route.useSearch();
   const [messages, setMessages] = useState<Msg[]>([]);
-  const [input, setInput] = useState("");
+  const [input, setInput] = useState(topic ? CHAT_TOPICS[topic] : "");
   const [loading, setLoading] = useState(false);
   const [sideOpen, setSideOpen] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (topic) setInput(CHAT_TOPICS[topic]);
+  }, [topic]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });

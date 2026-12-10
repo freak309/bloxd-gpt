@@ -32,3 +32,5 @@ use the editor.
 ## Project rules
 - AI chat calls Groq directly (openai/gpt-oss-120b; llama-3.3 not available on the key, GROQ_API_KEY) from the server route src/routes/api/chat.ts, not Lovable AI — user requirement.
 - Schematics list lives in src/data/schematics.ts; files in public/schematics/ — easy for the owner to edit.
+- Share existing chat starters through validated `topic` search parameters; prefill without automatically sending so opening a shared link never spends API usage.
+- Keep homepage canonical and social URL metadata on the leaf route, excluding campaign and topic parameters, so shared prompts resolve to one indexed page.
