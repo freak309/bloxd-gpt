@@ -4,6 +4,25 @@ import { Download, Terminal, Search, Send, Menu, X, Boxes, Sparkles, Check } fro
 import { schematics, CATEGORIES } from "@/data/schematics";
 import { Markdown } from "@/components/Markdown";
 import { CHAT_TOPICS, validateChatSearch } from "@/lib/chat-topics";
+import { BoardSplitter } from "@/components/tools/BoardSplitter";
+import { WorldBuilderHelper } from "@/components/tools/WorldBuilderHelper";
+import { CraftingLookup } from "@/components/tools/CraftingLookup";
+
+const MODES = [
+  { id: "world", label: "World Code" },
+  { id: "codeblock", label: "Code Block" },
+  { id: "worldbuilder", label: "WorldBuilder" },
+  { id: "crafting", label: "Crafting & Modes" },
+] as const;
+type Mode = (typeof MODES)[number]["id"];
+const TOOLS = [
+  { id: "splitter", label: "Board Code Splitter" },
+  { id: "worldbuilder", label: "WorldBuilder Helper" },
+  { id: "crafting", label: "Crafting Lookup" },
+] as const;
+type Tool = (typeof TOOLS)[number]["id"];
+const pill = (on: boolean) =>
+  `rounded-sm border px-3 py-1 text-xs font-bold transition-colors ${on ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:border-primary/60 hover:text-foreground"}`;
 
 export const Route = createFileRoute("/")({
   validateSearch: validateChatSearch,
@@ -124,6 +143,9 @@ function Index() {
   const [input, setInput] = useState(topic ? CHAT_TOPICS[topic] : "");
   const [loading, setLoading] = useState(false);
   const [sideOpen, setSideOpen] = useState(false);
+  const [mode, setMode] = useState<Mode>("world");
+  const [view, setView] = useState<"chat" | "tools">("chat");
+  const [tool, setTool] = useState<Tool>("splitter");
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -147,7 +169,7 @@ function Index() {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: next.slice(-20) }),
+        body: JSON.stringify({ messages: next.slice(-20), mode }),
       });
       if (!res.ok || !res.body) {
         setLast(`⚠️ ${(await res.text()) || "Something went wrong."}`);
@@ -211,7 +233,26 @@ function Index() {
           <h1 className="font-display text-lg tracking-wide">
             Bloxd <span className="text-primary">GPT</span>
           </h1>
+          <div className="ml-auto flex gap-1.5" role="group" aria-label="View">
+            <button type="button" aria-pressed={view === "chat"} onClick={() => setView("chat")} className={pill(view === "chat")}>Chat</button>
+            <button type="button" aria-pressed={view === "tools"} onClick={() => setView("tools")} className={pill(view === "tools")}>Tools</button>
+          </div>
         </header>
+
+        {view === "tools" ? (
+          <div className="flex-1 overflow-y-auto">
+            <div className="mx-auto max-w-3xl space-y-5 px-4 py-6">
+              <div className="flex flex-wrap gap-2" role="tablist">
+                {TOOLS.map((t) => (
+                  <button key={t.id} type="button" role="tab" aria-selected={tool === t.id} onClick={() => setTool(t.id)} className={pill(tool === t.id)}>{t.label}</button>
+                ))}
+              </div>
+              {tool === "splitter" && <BoardSplitter />}
+              {tool === "worldbuilder" && <WorldBuilderHelper />}
+              {tool === "crafting" && <CraftingLookup />}
+            </div>
+          </div>
+        ) : (<>
 
         <div className="flex-1 overflow-y-auto">
           {messages.length === 0 ? (
@@ -270,6 +311,11 @@ function Index() {
           }}
           className="border-t border-border p-4"
         >
+          <div className="mx-auto mb-2 flex max-w-3xl flex-wrap gap-1.5" role="group" aria-label="Chat mode">
+            {MODES.map((m) => (
+              <button key={m.id} type="button" aria-pressed={mode === m.id} onClick={() => setMode(m.id)} className={pill(mode === m.id)}>{m.label}</button>
+            ))}
+          </div>
           <div className="mx-auto flex max-w-3xl items-end gap-2 rounded-lg border border-input bg-card p-2 focus-within:border-primary">
             <textarea
               value={input}
@@ -294,6 +340,7 @@ function Index() {
             </button>
           </div>
         </form>
+        </>)}
       </main>
     </div>
   );

@@ -7,9 +7,17 @@ const Body = z.object({
     .array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().max(8000) }))
     .min(1)
     .max(40),
+  mode: z.enum(["world", "codeblock", "worldbuilder", "crafting"]).optional(),
 });
 
-function systemPrompt() {
+const MODE_PROMPTS: Record<string, string> = {
+  world: "ACTIVE MODE: World Code. Write global server code using events like onPlayerJoin, onPlayerChat, tick. Label it World Code.",
+  codeblock: "ACTIVE MODE: Code Block. Write code for a clickable/powered Code Block, using myId as the triggering player. Keep it short enough for a board.",
+  worldbuilder: "ACTIVE MODE: WorldBuilder. Answer with exact copyable chat commands (//pos1, //pos2, //set, //replace, //stack, //walls, //schematic load, //paste) in fenced ```text blocks, step by step.",
+  crafting: "ACTIVE MODE: Crafting & Modes. Explain Bloxd.io recipes, exact material counts and required stations (Handcrafting, Workbench, Artisan Bench, Furnace, Salvaging Table, Potion Table) and game modes. Say when you are unsure of an exact count.",
+};
+
+function systemPrompt(mode?: string) {
   const list = schematics
     .map((s) => `- ${s.name} [${s.category}] — ${s.description} (load: ${s.loadCommand})`)
     .join("\n");
@@ -23,7 +31,9 @@ STRICT RULES:
 5. Put all code in fenced \`\`\`javascript blocks.
 
 AVAILABLE SCHEMATICS:
-${list}`;
+${list}
+
+${MODE_PROMPTS[mode ?? "world"]}`;
 }
 
 export const Route = createFileRoute("/api/chat")({
@@ -42,7 +52,7 @@ export const Route = createFileRoute("/api/chat")({
             model: "openai/gpt-oss-120b",
             stream: true,
             temperature: 0.4,
-            messages: [{ role: "system", content: systemPrompt() }, ...parsed.data.messages],
+            messages: [{ role: "system", content: systemPrompt(parsed.data.mode) }, ...parsed.data.messages],
           }),
         });
         if (!upstream.ok || !upstream.body) {
