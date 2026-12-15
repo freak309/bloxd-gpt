@@ -34,3 +34,8 @@ use the editor.
 - Schematics list lives in src/data/schematics.ts; files in public/schematics/ — easy for the owner to edit.
 - Share existing chat starters through validated `topic` search parameters; prefill without automatically sending so opening a shared link never spends API usage.
 - Keep homepage canonical and social URL metadata on the leaf route, excluding campaign and topic parameters, so shared prompts resolve to one indexed page.
+- Keep Schematic Studio at /studio with URL-backed mode tabs; isolate browser-only viewer imports behind ClientOnly/lazy so the existing chat continues to SSR unchanged.
+- Studio AI uses the existing Groq model through studio.functions.ts and a server-only helper; validate palettes, coordinates and expansion budgets before exposing voxel data.
+- Studio image conversion and schematic rules stay in pure studio.ts with tests; uploads remain in the browser and exports are generated from the same complete voxel array as material counts.
+- Render Studio voxels as one exposed-face geometry with internal faces culled, demand-driven frames and local procedural textures to bound draw calls without external assets.
+- Export Studio JSON as explicitly non-native interchange data; never label it .bloxdschem until its binary format is verified against real game exports.

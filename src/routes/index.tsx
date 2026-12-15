@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Download, Terminal, Search, Send, Menu, X, Boxes, Sparkles, Check } from "lucide-react";
 import { schematics, CATEGORIES } from "@/data/schematics";
@@ -233,7 +233,8 @@ function Index() {
           <h1 className="font-display text-lg tracking-wide">
             Bloxd <span className="text-primary">GPT</span>
           </h1>
-          <div className="ml-auto flex gap-1.5" role="group" aria-label="View">
+          <div className="ml-auto flex flex-wrap justify-end gap-1.5" role="group" aria-label="View">
+            <Link to="/studio" search={{}} className={pill(false)}>Schematic Studio</Link>
             <button type="button" aria-pressed={view === "chat"} onClick={() => setView("chat")} className={pill(view === "chat")}>Chat</button>
             <button type="button" aria-pressed={view === "tools"} onClick={() => setView("tools")} className={pill(view === "tools")}>Tools</button>
           </div>
