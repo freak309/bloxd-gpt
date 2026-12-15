@@ -1,11 +1,18 @@
 import { BLOCK_PALETTE } from "@/data/block-palette";
-import { serializeBuild, type Build } from "./studio";
+import { serializeBloxdschem, serializeBuild, type Build } from "./studio";
 export function downloadBlob(blob: Blob, filename: string) {
   const url=URL.createObjectURL(blob), a=document.createElement("a");
   a.href=url; a.download=filename; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
 export function downloadJson(build: Build) { downloadBlob(new Blob([serializeBuild(build)],{type:"application/json"}),"bloxd-studio.json"); }
+export function downloadBloxdschem(build: Build) {
+  const bytes = serializeBloxdschem(build);
+  const buffer = new ArrayBuffer(bytes.length);
+  new Uint8Array(buffer).set(bytes);
+  const filename = build.name.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-|-$/g, "").slice(0, 80) || "bloxd-build";
+  downloadBlob(new Blob([buffer], { type: "application/octet-stream" }), `${filename}.bloxdschem`);
+}
 export function blueprintCanvas(build: Build, selectedLayer?: number) {
   const layers=selectedLayer === undefined ? [...new Set(build.voxels.map(v=>v.y))].sort((a,b)=>a-b) : [selectedLayer];
   const palette=BLOCK_PALETTE.filter(b=>build.voxels.some(v=>v.blockId===b.id));

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BLOCK_PALETTE } from "@/data/block-palette";
-import { expandAiBuild, fitDimensions, imageToBuild, materialCounts, serializeBuild, studioInput } from "@/lib/studio";
+import { expandAiBuild, fitDimensions, imageToBuild, materialCounts, serializeBloxdschem, serializeBuild, studioInput } from "@/lib/studio";
 const input={prompt:"A stone tower",size:16 as const,theme:"Medieval" as const};
 const box={from:[0,0,0],to:[2,2,2],blockId:"Stone",hollow:false};
 function pixels(r:number,g:number,b:number){const p=new Uint8ClampedArray(16*16*4);for(let i=0;i<p.length;i+=4)p.set([r,g,b,255],i);return p;}
@@ -13,6 +13,46 @@ describe("Studio generation",()=>{
   it("rejects out-of-bounds coordinates",()=>expect(()=>expandAiBuild({name:"Bad",boxes:[{...box,to:[16,0,0]}]},input)).toThrow("outside the selected size"));
   it("rejects more than 32768 blocks",()=>expect(()=>expandAiBuild({name:"Too big",boxes:[{...box,to:[63,63,63]}]},{...input,size:64})).toThrow("32,768"));
   it("accepts only the three requested sizes",()=>{expect(studioInput.safeParse({...input,size:128}).success).toBe(false);});
+});
+describe("Native Bloxd schematic export",()=>{
+  it("writes the v4 header and stores actual Bloxd block IDs in chunk data",()=>{
+    const bytes=serializeBloxdschem({name:"Test House",dimensions:[1,1,1],voxels:[{x:0,y:0,z:0,blockId:"Maple Wood Planks"}]});
+    expect(new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength).getUint32(0,true)).toBe(4);
+    let offset=4;
+    const readLong=()=>{
+      let raw=0,shift=0,byte=0;
+      do { byte=bytes[offset++]??0;raw|=(byte&0x7f)<<shift;shift+=7; } while(byte&0x80);
+      return (raw>>>1)^-(raw&1);
+    };
+    const readBytes=()=>{const length=readLong();const data=bytes.slice(offset,offset+length);offset+=length;return data;};
+    expect(new TextDecoder().decode(readBytes())).toBe("Test House");
+    expect([readLong(),readLong(),readLong()]).toEqual([0,0,0]);
+    expect([readLong(),readLong(),readLong()]).toEqual([1,1,1]);
+    expect(readLong()).toBe(1);
+    expect([readLong(),readLong(),readLong()]).toEqual([0,0,0]);
+    const runs=readBytes();
+    expect(readLong()).toBe(0);
+    expect([readLong(),readLong(),readLong()]).toEqual([0,0,0]);
+    expect(readLong()).toBe(0);
+    expect(bytes[offset]).toBe(0);
+    expect(runs.slice(0,2)).toEqual(Uint8Array.from([1,15]));
+    expect(runs.slice(2)).toEqual(Uint8Array.from([255,255,1,0]));
+  });
+  it("splits blocks into correctly positioned 32-block chunks",()=>{
+    const bytes=serializeBloxdschem({name:"Wide",dimensions:[33,1,1],voxels:[{x:0,y:0,z:0,blockId:"Stone"},{x:32,y:0,z:0,blockId:"Dirt"}]});
+    let offset=4;
+    const readLong=()=>{let raw=0,shift=0,byte=0;do{byte=bytes[offset++]??0;raw|=(byte&0x7f)<<shift;shift+=7;}while(byte&0x80);return(raw>>>1)^-(raw&1);};
+    const readBytes=()=>{const length=readLong();const data=bytes.slice(offset,offset+length);offset+=length;return data;};
+    readBytes();readLong();readLong();readLong();
+    expect([readLong(),readLong(),readLong()]).toEqual([33,1,1]);
+    expect(readLong()).toBe(2);
+    const positions:number[][]=[];
+    for(let i=0;i<2;i++){positions.push([readLong(),readLong(),readLong()]);readBytes();}
+    expect(positions).toEqual([[0,0,0],[1,0,0]]);
+  });
+  it("rejects unknown block names instead of producing an unusable file",()=>{
+    expect(()=>serializeBloxdschem({name:"Bad",dimensions:[1,1,1],voxels:[{x:0,y:0,z:0,blockId:"Unknown Block"}]})).toThrow("not supported");
+  });
 });
 describe("Image conversion",()=>{
   it("maps the nearest RGB color within the allowed family",()=>{const b=imageToBuild(pixels(232,230,223),16,16,wool,false,false);expect(b.voxels).toHaveLength(256);expect(materialCounts(b.voxels)).toEqual([{blockId:"White Wool",count:256}]);});

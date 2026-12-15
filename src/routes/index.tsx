@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Download, Terminal, Search, Send, Menu, X, Boxes, Sparkles, Check } from "lucide-react";
+import { Search, Send, Menu, X, Boxes, Sparkles } from "lucide-react";
 import { schematics, CATEGORIES } from "@/data/schematics";
 import { Markdown } from "@/components/Markdown";
 import { CHAT_TOPICS, validateChatSearch } from "@/lib/chat-topics";
@@ -50,7 +50,6 @@ const STARTERS = Object.values(CHAT_TOPICS);
 function Sidebar({ onClose }: { onClose?: () => void }) {
   const [q, setQ] = useState("");
   const [cat, setCat] = useState<string>("All");
-  const [copied, setCopied] = useState<string | null>(null);
   const list = useMemo(
     () =>
       schematics.filter(
@@ -100,7 +99,12 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
         </div>
       </div>
       <div className="flex-1 space-y-3 overflow-y-auto px-4 pb-4">
-        {list.length === 0 && <p className="text-center text-sm text-muted-foreground">No schematics found.</p>}
+        {list.length === 0 && (
+          <div className="space-y-3 rounded-md border border-border p-3 text-center">
+            <p className="text-xs text-muted-foreground">No verified downloadable schematics yet. Create a native Bloxd schematic in Studio.</p>
+            <Link to="/studio" search={{}} className="inline-flex rounded-sm bg-primary px-3 py-2 text-xs font-bold text-primary-foreground">Open Schematic Studio</Link>
+          </div>
+        )}
         {list.map((s) => (
           <div key={s.id} className="voxel-card rounded-md border border-border bg-card p-3">
             <div className="flex items-start justify-between gap-2">
@@ -110,26 +114,6 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
               </span>
             </div>
             <p className="mt-1 text-xs text-muted-foreground">{s.description}</p>
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              <a
-                href={s.fileUrl}
-                download={`${s.id}.bloxdschem`}
-                className="inline-flex items-center justify-center gap-1 rounded-sm bg-primary px-2 py-1.5 text-[11px] font-bold text-primary-foreground hover:bg-primary/85"
-              >
-                <Download className="h-3.5 w-3.5" /> .bloxdschem
-              </a>
-              <button
-                onClick={() => {
-                  void navigator.clipboard.writeText(s.loadCommand);
-                  setCopied(s.id);
-                  setTimeout(() => setCopied(null), 1500);
-                }}
-                className="inline-flex items-center justify-center gap-1 rounded-sm border border-accent/50 px-2 py-1.5 text-[11px] font-bold text-accent hover:bg-accent/10"
-              >
-                {copied === s.id ? <Check className="h-3.5 w-3.5" /> : <Terminal className="h-3.5 w-3.5" />}
-                {copied === s.id ? "Copied!" : "Load Command"}
-              </button>
-            </div>
           </div>
         ))}
       </div>

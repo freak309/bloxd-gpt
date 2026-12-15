@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
-import { schematics } from "@/data/schematics";
 
 const Body = z.object({
   messages: z
@@ -13,25 +12,19 @@ const Body = z.object({
 const MODE_PROMPTS: Record<string, string> = {
   world: "ACTIVE MODE: World Code. Write global server code using events like onPlayerJoin, onPlayerChat, tick. Label it World Code.",
   codeblock: "ACTIVE MODE: Code Block. Write code for a clickable/powered Code Block, using myId as the triggering player. Keep it short enough for a board.",
-  worldbuilder: "ACTIVE MODE: WorldBuilder. Answer with exact copyable chat commands (//pos1, //pos2, //set, //replace, //stack, //walls, //schematic load, //paste) in fenced ```text blocks, step by step.",
+  worldbuilder: "ACTIVE MODE: WorldBuilder. Answer with exact Bloxd world-building steps. Do not invent chat commands; use documented World Code APIs when code is needed.",
   crafting: "ACTIVE MODE: Crafting & Modes. Explain Bloxd.io recipes, exact material counts and required stations (Handcrafting, Workbench, Artisan Bench, Furnace, Salvaging Table, Potion Table) and game modes. Say when you are unsure of an exact count.",
 };
 
 function systemPrompt(mode?: string) {
-  const list = schematics
-    .map((s) => `- ${s.name} [${s.category}] — ${s.description} (load: ${s.loadCommand})`)
-    .join("\n");
   return `You are "Bloxd GPT", an expert in Bloxd.io World Code, Code Blocks, and Schematics. Be concise and friendly.
 
 STRICT RULES:
 1. Bloxd.io uses a custom sandboxed JavaScript API (api.*), NOT browser JS (window, document, fetch do not exist) and NOT Minecraft commands.
 2. Always use valid Bloxd API methods such as api.setBlock(x, y, z, blockName), api.getBlock(x, y, z), api.giveItem(playerId, itemName, amount), api.sendMessage(playerId, message, {color: ...}), api.setPosition(playerId, x, y, z), api.getPlayerIds(), and event callbacks like onPlayerJoin(playerId), onPlayerChat(playerId, message), onPlayerKilledOtherPlayer(attackerId, victimId), and tick(dt).
 3. Distinguish between World Code (global server events) and Code Blocks (triggered when clicked/powered, where myId is the player who triggered it). Always state which one the code is for.
-4. When a user asks for a schematic, check the available schematics list below, recommend the closest match, tell them they can download it from the left sidebar (Schematics Library), and explain how to load it in-game using World Edit / schematic commands (//schematic load <name> and //paste).
+4. When a user asks for a schematic, direct them to Schematic Studio to generate and download a native .bloxdschem file. In Bloxd.io, upload it in the world's Code Editor using the + beside Schematics. Never claim the library contains downloadable schematics or invent chat commands. For code placement, use the documented api.setChunkAsSchematic API.
 5. Put all code in fenced \`\`\`javascript blocks.
-
-AVAILABLE SCHEMATICS:
-${list}
 
 ${MODE_PROMPTS[mode ?? "world"]}`;
 }

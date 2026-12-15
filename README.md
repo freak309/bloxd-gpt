@@ -24,3 +24,10 @@ cd <repository-name>
 npm i
 npm run dev
 ```
+
+## Native Bloxd schematics
+
+Open `/studio` to generate a build with AI or convert an image, then choose
+**Download native .bloxdschem**. In Bloxd.io, open your world's Code Editor,
+click the `+` beside **Schematics**, and upload the downloaded file. The
+separate JSON export is an interchange format and cannot be loaded by Bloxd.
