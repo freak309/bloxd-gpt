@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BLOCK_PALETTE } from "@/data/block-palette";
-import { expandAiBuild, fitDimensions, imageToBuild, materialCounts, serializeBloxdschem, serializeBuild, studioInput } from "@/lib/studio";
+import { expandAiBuild, fitDimensions, imageToBuild, materialCounts, maxImageHeight, maxImageWidth, serializeBloxdschem, serializeBuild, studioInput } from "@/lib/studio";
 const input={prompt:"A stone tower",size:16 as const,theme:"Medieval" as const};
 const box={from:[0,0,0],to:[2,2,2],blockId:"Stone",hollow:false};
 function pixels(r:number,g:number,b:number){const p=new Uint8ClampedArray(16*16*4);for(let i=0;i<p.length;i+=4)p.set([r,g,b,255],i);return p;}
@@ -61,6 +61,9 @@ describe("Image conversion",()=>{
   it("skips transparent pixels",()=>{const p=pixels(0,0,0);p[3]=0;expect(imageToBuild(p,16,16,wool,false,false).voxels).toHaveLength(255);});
   it("rejects an empty palette",()=>expect(()=>imageToBuild(pixels(0,0,0),16,16,[],false,false)).toThrow("at least one"));
   it("diffuses quantization errors with Floyd-Steinberg",()=>{const palette=[{id:"Black Wool",color:"#000000",family:"Wool" as const},{id:"White Wool",color:"#ffffff",family:"Wool" as const}];const p=pixels(120,120,120);expect(materialCounts(imageToBuild(p,16,16,palette,false,false).voxels)).toHaveLength(1);expect(materialCounts(imageToBuild(p,16,16,palette,false,true).voxels)).toHaveLength(2);});
-  it("preserves aspect ratio within the requested limits",()=>{expect(fitDimensions(64,32,2,"width")).toEqual([64,32]);expect(fitDimensions(32,64,2,"height")).toEqual([128,64]);expect(fitDimensions(128,16,20,"width")).toEqual([128,16]);});
+  it("uses the largest aspect-locked resolution that fits the block budget",()=>{expect(fitDimensions(64,32,2,"width")).toEqual([64,32]);expect(fitDimensions(32,64,2,"height")).toEqual([128,64]);expect(fitDimensions(128,16,20,"width")).toEqual([128,16]);expect(fitDimensions(512,32,1,"width")).toEqual([181,181]);});
+  it("raises unlocked dimensions up to the 32,768-block budget",()=>{expect(maxImageWidth(32,1,false)).toBe(1024);expect(maxImageHeight(32,1,false)).toBe(1024);expect(maxImageWidth(32,1,true)).toBe(181);expect(maxImageHeight(32,1,true)).toBe(181);});
+  it("converts and exports higher-resolution images within the native block limit",()=>{const p=new Uint8ClampedArray(256*128*4).fill(255);const b=imageToBuild(p,256,128,wool.slice(0,1),false,false);expect(b.dimensions).toEqual([256,128,1]);expect(b.voxels).toHaveLength(32768);expect(new DataView(serializeBloxdschem(b).buffer).getUint32(0,true)).toBe(4);});
+  it("rejects images that exceed the native block budget",()=>expect(()=>imageToBuild(new Uint8ClampedArray(256*256*4),256,256,wool,false,false)).toThrow("Invalid image dimensions"));
   it("exports coordinates and the palette without claiming a native format",()=>{const b=imageToBuild(pixels(232,230,223),16,16,wool,false,false);const data=JSON.parse(serializeBuild(b));expect(data.voxels).toHaveLength(256);expect(data.palette).toHaveLength(1);expect(data.format).toBe("bloxd-gpt-voxel-json");});
 });

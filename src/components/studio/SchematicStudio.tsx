@@ -3,7 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Boxes, Download, ImagePlus, Sparkles } from "lucide-react";
 import { BLOCK_FAMILIES, BLOCK_PALETTE, THEMES, type BlockFamily, type Theme } from "@/data/block-palette";
-import { fitDimensions, imageToBuild, materialCounts, type Build } from "@/lib/studio";
+import { fitDimensions, imageToBuild, materialCounts, maxImageHeight, maxImageWidth, type Build } from "@/lib/studio";
 import { generateSchematic } from "@/lib/studio.functions";
 import { blueprintBlob, blueprintCanvas, downloadBlob, downloadBloxdschem, downloadJson } from "@/lib/studio-exports";
 const Viewer=lazy(()=>import("./VoxelViewer"));
@@ -31,6 +31,9 @@ export default function SchematicStudio({mode}:{mode:"ai"|"image"}) {
   const counts=useMemo(()=>materialCounts(build?.voxels ?? []),[build]);
   const visibleCount=useMemo(()=>build?.voxels.filter(v=>v.y<=layer).length ?? 0,[build,layer]);
   const palette=useMemo(()=>BLOCK_PALETTE.filter(b=>families.includes(b.family)),[families]);
+  const aspect=image ? image.naturalWidth/image.naturalHeight : 1;
+  const maxWidth=maxImageWidth(height,aspect,locked);
+  const maxHeight=maxImageHeight(width,aspect,locked);
   useEffect(()=>{
     if(mode!=="image" || !image)return;
     try {
@@ -85,9 +88,9 @@ export default function SchematicStudio({mode}:{mode:"ai"|"image"}) {
         {reading&&<p role="status" className="text-xs">Reading image…</p>}
         {imageUrl&&image&&<div className="flex items-center gap-3"><img src={imageUrl} width={64} height={64} alt="Uploaded source" className="h-16 w-16 rounded-sm border border-border object-contain"/><p className="min-w-0 break-words text-xs text-muted-foreground">{imageName}<br/>{image.naturalWidth} × {image.naturalHeight} pixels</p></div>}
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={locked} onChange={e=>{setLocked(e.target.checked);if(e.target.checked&&image){const[w,h]=fitDimensions(width,height,image.naturalWidth/image.naturalHeight,"width");setWidth(w);setHeight(h);}}}/>Aspect Ratio Lock</label>
-        <p className="text-[11px] text-muted-foreground">Each side stays between 16 and 128 blocks; extreme aspect ratios are clamped.</p>
-        <label className="block text-sm font-bold">Width · {width} blocks<input aria-label="Width in blocks" className="mt-2 w-full accent-primary" type="range" min={16} max={128} value={width} onChange={e=>changeDimension("width",Number(e.target.value))}/></label>
-        <label className="block text-sm font-bold">Height · {height} blocks<input aria-label="Height in blocks" className="mt-2 w-full accent-primary" type="range" min={16} max={128} value={height} onChange={e=>changeDimension("height",Number(e.target.value))}/></label>
+        <p className="text-[11px] text-muted-foreground">Up to 2,048 blocks per side when aspect ratio and the 32,768-block export limit allow it.</p>
+        <label className="block text-sm font-bold">Width · {width} blocks<input aria-label="Width in blocks" className="mt-2 w-full accent-primary" type="range" min={16} max={maxWidth} value={width} onChange={e=>changeDimension("width",Number(e.target.value))}/></label>
+        <label className="block text-sm font-bold">Height · {height} blocks<input aria-label="Height in blocks" className="mt-2 w-full accent-primary" type="range" min={16} max={maxHeight} value={height} onChange={e=>changeDimension("height",Number(e.target.value))}/></label>
         <label className="block space-y-2 text-sm font-bold">Orientation<select className={field} value={floor?"floor":"wall"} onChange={e=>setFloor(e.target.value==="floor")}><option value="wall">Vertical Wall (Standing)</option><option value="floor">Flat Floor (Map Art)</option></select></label>
         <label className="block space-y-2 text-sm font-bold">Dithering<select className={field} value={dither?"fs":"none"} onChange={e=>setDither(e.target.value==="fs")}><option value="none">None</option><option value="fs">Floyd-Steinberg</option></select></label>
         <fieldset><legend className="mb-2 text-sm font-bold">Block Palette</legend><div className="grid grid-cols-2 gap-2">{BLOCK_FAMILIES.map(f=><label key={f} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={families.includes(f)} onChange={e=>setFamilies(prev=>e.target.checked?[...prev,f]:prev.filter(x=>x!==f))}/>{f}</label>)}</div></fieldset>

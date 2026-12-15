@@ -3,6 +3,7 @@ import { BLOCK_PALETTE, THEMES, themePalette, type BlockColor } from "@/data/blo
 export type Voxel = { x: number; y: number; z: number; blockId: string };
 export type Build = { name: string; dimensions: [number, number, number]; voxels: Voxel[] };
 export const MAX_VOXELS = 32768;
+export const MAX_IMAGE_DIMENSION = MAX_VOXELS / 16;
 export const studioInput = z.object({ prompt: z.string().trim().min(3).max(1200), size: z.union([z.literal(16), z.literal(32), z.literal(64)]), theme: z.enum(THEMES) });
 export const aiBuildSchema = z.object({ name: z.string().min(1).max(80), boxes: z.array(z.object({
   from: z.tuple([z.number().int(), z.number().int(), z.number().int()]),
@@ -34,14 +35,31 @@ export function materialCounts(voxels: Voxel[]) {
   for (const v of voxels) counts.set(v.blockId, (counts.get(v.blockId) ?? 0) + 1);
   return [...counts].map(([blockId, count]) => ({ blockId, count })).sort((a,b) => b.count - a.count || a.blockId.localeCompare(b.blockId));
 }
+function dimensionLimit(aspect: number, axis: "width" | "height") {
+  const limit = axis === "width" ? Math.sqrt(MAX_VOXELS * aspect) : Math.sqrt(MAX_VOXELS / aspect);
+  return Math.max(16, Math.min(MAX_IMAGE_DIMENSION, Math.floor(limit)));
+}
+export function maxImageWidth(height: number, aspect: number, locked: boolean) {
+  return locked ? dimensionLimit(aspect, "width") : Math.max(16, Math.min(MAX_IMAGE_DIMENSION, Math.floor(MAX_VOXELS / height)));
+}
+export function maxImageHeight(width: number, aspect: number, locked: boolean) {
+  return locked ? dimensionLimit(aspect, "height") : Math.max(16, Math.min(MAX_IMAGE_DIMENSION, Math.floor(MAX_VOXELS / width)));
+}
 export function fitDimensions(width: number, height: number, aspect: number, axis: "width" | "height"): [number, number] {
-  if (axis === "width") { const w = Math.max(16, Math.min(128, Math.round(width))); return [w, Math.max(16, Math.min(128, Math.round(w / aspect)))]; }
-  const h = Math.max(16, Math.min(128, Math.round(height))); return [Math.max(16, Math.min(128, Math.round(h * aspect))), h];
+  const ratio = Number.isFinite(aspect) && aspect > 0 ? aspect : 1;
+  if (axis === "width") {
+    const w = Math.max(16, Math.min(dimensionLimit(ratio, "width"), Math.round(width)));
+    const maxHeight = Math.min(dimensionLimit(ratio, "height"), Math.floor(MAX_VOXELS / w));
+    return [w, Math.max(16, Math.min(maxHeight, Math.round(w / ratio)))];
+  }
+  const h = Math.max(16, Math.min(dimensionLimit(ratio, "height"), Math.round(height)));
+  const maxWidth = Math.min(dimensionLimit(ratio, "width"), Math.floor(MAX_VOXELS / h));
+  return [Math.max(16, Math.min(maxWidth, Math.round(h * ratio))), h];
 }
 const rgb = (hex: string) => [parseInt(hex.slice(1,3),16), parseInt(hex.slice(3,5),16), parseInt(hex.slice(5,7),16)];
 export function imageToBuild(pixels: Uint8ClampedArray, width: number, height: number, palette: BlockColor[], floor: boolean, dither: boolean): Build {
   if (!palette.length) throw new Error("Select at least one block family.");
-  if (!Number.isInteger(width) || !Number.isInteger(height) || width < 16 || height < 16 || width > 128 || height > 128 || pixels.length !== width * height * 4) throw new Error("Invalid image dimensions.");
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width < 16 || height < 16 || width > MAX_IMAGE_DIMENSION || height > MAX_IMAGE_DIMENSION || width * height > MAX_VOXELS || pixels.length !== width * height * 4) throw new Error("Invalid image dimensions.");
   const colors = palette.map(b => ({ block: b, rgb: rgb(b.color) }));
   const data = new Float32Array(pixels.length);
   for (let i=0; i<pixels.length; i+=4) {
@@ -168,10 +186,15 @@ function encodeBlockRuns(blocks: Uint16Array) {
 
 export function serializeBloxdschem(build: Build): Uint8Array {
   const [width, height, depth] = build.dimensions;
-  if ([width, height, depth].some(dimension => !Number.isInteger(dimension) || dimension < 1 || dimension > 128)) {
-    throw new Error("Schematic dimensions must be whole numbers between 1 and 128.");
+  if ([width, height, depth].some(dimension => !Number.isInteger(dimension) || dimension < 1 || dimension > MAX_IMAGE_DIMENSION)) {
+    throw new Error(`Schematic dimensions must be whole numbers between 1 and ${MAX_IMAGE_DIMENSION}.`);
   }
   if (build.voxels.length > MAX_VOXELS) throw new Error("This design exceeds 32,768 blocks.");
+  const totalChunks =
+    Math.ceil(width / SCHEMATIC_CHUNK_SIZE) *
+    Math.ceil(height / SCHEMATIC_CHUNK_SIZE) *
+    Math.ceil(depth / SCHEMATIC_CHUNK_SIZE);
+  if (totalChunks > 64) throw new Error("This schematic exceeds the 64-chunk export limit.");
 
   const chunks = new Map<string, Uint16Array>();
   const occupied = new Set<string>();
