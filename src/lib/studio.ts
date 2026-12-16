@@ -4,6 +4,7 @@ export type Voxel = { x: number; y: number; z: number; blockId: string };
 export type Build = { name: string; dimensions: [number, number, number]; voxels: Voxel[] };
 export const MAX_VOXELS = 32768;
 export const MAX_IMAGE_DIMENSION = MAX_VOXELS / 16;
+const SCHEMATIC_FORMAT_VERSION = 7;
 export const studioInput = z.object({ prompt: z.string().trim().min(3).max(1200), size: z.union([z.literal(16), z.literal(32), z.literal(64)]), theme: z.enum(THEMES) });
 export const aiBuildSchema = z.object({ name: z.string().min(1).max(80), boxes: z.array(z.object({
   from: z.tuple([z.number().int(), z.number().int(), z.number().int()]),
@@ -245,7 +246,7 @@ export function serializeBloxdschem(build: Build): Uint8Array {
 
   const payload = writer.toUint8Array();
   const output = new Uint8Array(payload.length + 4);
-  new DataView(output.buffer).setUint32(0, 4, true);
+  new DataView(output.buffer).setUint32(0, SCHEMATIC_FORMAT_VERSION, true);
   output.set(payload, 4);
   return output;
 }
