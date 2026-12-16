@@ -10,12 +10,18 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as PlayerToolsRouteImport } from './routes/player-tools'
 import { Route as StudioRouteImport } from './routes/studio'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PlayerToolsRoute = PlayerToolsRouteImport.update({
+  id: '/player-tools',
+  path: '/player-tools',
   getParentRoute: () => rootRouteImport,
 } as any)
 const StudioRoute = StudioRouteImport.update({
@@ -31,30 +37,34 @@ const ApiChatRoute = ApiChatRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/player-tools': typeof PlayerToolsRoute
   '/studio': typeof StudioRoute
   '/api/chat': typeof ApiChatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/player-tools': typeof PlayerToolsRoute
   '/studio': typeof StudioRoute
   '/api/chat': typeof ApiChatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/player-tools': typeof PlayerToolsRoute
   '/studio': typeof StudioRoute
   '/api/chat': typeof ApiChatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/studio' | '/api/chat'
+  fullPaths: '/' | '/player-tools' | '/studio' | '/api/chat'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/studio' | '/api/chat'
-  id: '__root__' | '/' | '/studio' | '/api/chat'
+  to: '/' | '/player-tools' | '/studio' | '/api/chat'
+  id: '__root__' | '/' | '/player-tools' | '/studio' | '/api/chat'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  PlayerToolsRoute: typeof PlayerToolsRoute
   StudioRoute: typeof StudioRoute
   ApiChatRoute: typeof ApiChatRoute
 }
@@ -66,6 +76,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/player-tools': {
+      id: '/player-tools'
+      path: '/player-tools'
+      fullPath: '/player-tools'
+      preLoaderRoute: typeof PlayerToolsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/studio': {
@@ -87,6 +104,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  PlayerToolsRoute: PlayerToolsRoute,
   StudioRoute: StudioRoute,
   ApiChatRoute: ApiChatRoute,
 }
